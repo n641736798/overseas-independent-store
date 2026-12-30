@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4f0ea"/><stop offset="1" stop-color="#e4ddd2"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffffff" stop-opacity=".25"/><stop offset="1" stop-color="#000000" stop-opacity=".12"/></linearGradient>
+  <filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#2c241b" flood-opacity=".15"/></filter>
+</defs>
+<rect width="600" height="600" fill="url(#bg)"/>
+<circle cx="300" cy="290" r="210" fill="#ffffff" opacity=".35"/>
+<g filter="url(#s)"><path d="M160 240h280l-24 160H184z" fill="#c9a86a"/>
+<path d="M160 240h280l-24 160H184z" fill="url(#shade)"/>
+<path d="M165 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M192 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M219 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M246 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M273 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M300 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M327 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M354 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M381 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/><path d="M408 240v150" stroke="#a3814a" stroke-width="7" opacity=".6"/>
+<path d="M232 240c0-52 136-52 136 0" fill="none" stroke="#a3814a" stroke-width="14"/></g>
+</svg>

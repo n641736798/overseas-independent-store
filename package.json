@@ -9,6 +9,7 @@
     "init-db": "node server/init-db.js",
     "cert:dev": "bash scripts/gen-dev-cert.sh",
     "init:docker": "node scripts/make-docker-init.js",
+    "seed:demo": "node scripts/seed-demo.js",
     "test": "node test/smoke.js",
     "test:e2e": "node test/e2e.js",
     "test:prod": "node test/production.js"
