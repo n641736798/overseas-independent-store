@@ -7,15 +7,25 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "init-db": "node server/init-db.js",
-    "test": "node test/smoke.js"
+    "cert:dev": "bash scripts/gen-dev-cert.sh",
+    "init:docker": "node scripts/make-docker-init.js",
+    "test": "node test/smoke.js",
+    "test:e2e": "node test/e2e.js",
+    "test:prod": "node test/production.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^8.3.1",
     "jsonwebtoken": "^9.0.2",
-    "mysql2": "^3.27.0"
+    "mysql2": "^3.27.0",
+    "nodemailer": "^6.10.1",
+    "stripe": "^17.7.0"
   },
   "engines": {
     "node": ">=18"

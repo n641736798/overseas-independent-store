@@ -117,6 +117,7 @@
       <div><strong id="footer-brand">NORTHWIND GOODS</strong><p>Thoughtful essentials, shipped worldwide.</p></div>
       <div><strong>Explore</strong><a href="#shop">All products</a><button class="link-btn" id="footer-track">Track an order</button><a href="/admin">Admin dashboard</a></div>
       <div><strong>Support</strong><p>support@northwindgoods.com</p><p>Response within 1 business day</p></div>
+      <div><strong>Legal</strong><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></div>
     </div>
     <div class="container footer-bottom">© <span id="year"></span> NORTHWIND GOODS · Powered by MySQL</div>
   </footer>
@@ -142,7 +143,7 @@
     <div class="modal-card checkout-card">
       <button class="icon-btn modal-close" data-close="checkout">✕</button>
       <h3>Checkout</h3>
-      <p class="muted">Complete your order — no payment is charged in demo mode.</p>
+      <p class="muted" id="checkout-note">Complete your order — no payment is charged in demo mode.</p>
       <form id="checkout-form" class="checkout-form">
         <div class="form-row"><label>Full name *<input name="customerName" required maxlength="120" /></label><label>Email *<input name="customerEmail" type="email" required maxlength="180" /></label></div>
         <div class="form-row"><label>Phone<input name="phone" maxlength="40" /></label><label>Country *<input name="country" required maxlength="100" placeholder="e.g. United States" /></label></div>
@@ -179,6 +180,11 @@
       <h3>My Orders</h3>
       <div id="myorders-content"></div>
     </div>
+  </div>
+
+  <div class="cookie-banner hidden" id="cookie-banner">
+    <span>We use essential cookies to keep you signed in and secure your checkout. <a href="/privacy">Privacy Policy</a></span>
+    <button class="btn btn-primary" id="cookie-accept" type="button">Accept</button>
   </div>
 
   <div class="toast hidden" id="toast"></div>

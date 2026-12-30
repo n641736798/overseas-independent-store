@@ -1,30 +1,27 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { query } = require('../db');
+const { query, transaction } = require('../db');
+const { signAdmin, setAdminCookie, clearSessionCookies, requireAdmin } = require('../session');
+const { adminLoginLimiter, apiLimiter, logEvent } = require('../security');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-this-secret';
 
 function str(v, max = 255) {
   return typeof v === 'string' ? v.trim().slice(0, max) : '';
 }
 
-function auth(req, res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return res.status(401).json({ error: 'Login required.' });
+async function audit(req, action, target, detail = '') {
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
-    if (payload.role !== 'admin') return res.status(401).json({ error: 'Invalid token.' });
-    req.admin = payload;
-    next();
-  } catch {
-    res.status(401).json({ error: 'Session expired. Please log in again.' });
+    await query(
+      'INSERT INTO admin_audit_logs (admin_id, action, target, detail, ip) VALUES (?, ?, ?, ?, ?)',
+      [req.admin && req.admin.id, action, str(target, 128), str(detail, 500), str(req.ip, 64)]
+    );
+  } catch (err) {
+    logEvent('error', `audit log failed: ${err.message}`);
   }
 }
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', adminLoginLimiter, async (req, res, next) => {
   try {
     const email = str(req.body && req.body.email, 180).toLowerCase();
     const password = str(req.body && req.body.password, 120);
@@ -33,20 +30,28 @@ router.post('/login', async (req, res, next) => {
     if (!rows.length || !(await bcrypt.compare(password, rows[0].password_hash))) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
-    const token = jwt.sign({ id: rows[0].id, email: rows[0].email, role: 'admin' }, JWT_SECRET, { expiresIn: '12h' });
-    res.json({ token, email: rows[0].email });
+    const admin = { id: rows[0].id, email: rows[0].email };
+    const token = signAdmin(admin);
+    setAdminCookie(req, res, token);
+    logEvent('audit', `admin login ${admin.email} from ${req.ip}`);
+    res.json({ token, email: admin.email });
   } catch (err) {
     next(err);
   }
 });
 
-router.use(auth);
+router.post('/logout', (_req, res) => {
+  clearSessionCookies(res);
+  res.json({ ok: true });
+});
+
+router.use(apiLimiter, requireAdmin);
 
 router.get('/overview', async (_req, res, next) => {
   try {
     const [orderStats] = await query(
       `SELECT COUNT(*) AS order_count,
-              COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total ELSE 0 END), 0) AS revenue
+              COALESCE(SUM(CASE WHEN status NOT IN ('cancelled', 'awaiting_payment') THEN total ELSE 0 END), 0) AS revenue
        FROM orders`
     );
     const [productStats] = await query(
@@ -117,6 +122,7 @@ router.post('/products', async (req, res, next) => {
     const sql = `INSERT INTO products (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
     const result = await query(sql, cols.map((c) => data[c]));
     const [created] = await query('SELECT * FROM products WHERE id = ?', [result.insertId]);
+    await audit(req, 'product.create', String(result.insertId), created.sku);
     res.status(201).json(created);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'SKU or slug already exists.' });
@@ -136,6 +142,7 @@ router.put('/products/:id', async (req, res, next) => {
     await query(sql, [...cols.map((c) => data[c]), id]);
     const [updated] = await query('SELECT * FROM products WHERE id = ?', [id]);
     if (!updated) return res.status(404).json({ error: 'Product not found.' });
+    await audit(req, 'product.update', String(id), cols.join(','));
     res.json(updated);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'SKU or slug already exists.' });
@@ -150,6 +157,7 @@ router.delete('/products/:id', async (req, res, next) => {
     // Soft delete keeps historical order_items intact
     const result = await query('UPDATE products SET active = 0 WHERE id = ?', [id]);
     if (!result.affectedRows) return res.status(404).json({ error: 'Product not found.' });
+    await audit(req, 'product.hide', String(id));
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -188,14 +196,50 @@ router.get('/orders/:id', async (req, res, next) => {
   }
 });
 
-const VALID_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
+const VALID_STATUSES = ['pending', 'awaiting_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
+// Forward-only within pre-fulfillment states; unpaid Stripe orders cannot be shipped;
+// delivered and cancelled are terminal.
+const ALLOWED_TRANSITIONS = {
+  pending: ['paid', 'processing', 'shipped', 'cancelled'],
+  awaiting_payment: ['paid', 'cancelled'],
+  paid: ['processing', 'shipped', 'delivered', 'cancelled'],
+  processing: ['shipped', 'delivered', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: [],
+};
+
 router.patch('/orders/:id/status', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const status = str(req.body && req.body.status, 32);
     if (!VALID_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status.' });
-    const result = await query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
-    if (!result.affectedRows) return res.status(404).json({ error: 'Order not found.' });
+
+    const result = await transaction(async (conn) => {
+      const [rows] = await conn.execute('SELECT * FROM orders WHERE id = ? FOR UPDATE', [id]);
+      if (!rows.length) return { notFound: true };
+      const order = rows[0];
+      if (order.status === status) return { ok: true, status };
+      if (!(ALLOWED_TRANSITIONS[order.status] || []).includes(status)) {
+        return { invalid: true, from: order.status };
+      }
+
+      // Restock when a previously stock-deducting order is cancelled.
+      // Demo mode deducts on checkout; Stripe mode deducts on paid webhook.
+      const stockWasDeducted = order.payment_provider === 'demo' || ['paid', 'processing', 'shipped', 'delivered'].includes(order.status);
+      if (status === 'cancelled' && stockWasDeducted) {
+        const [items] = await conn.execute('SELECT product_id, quantity FROM order_items WHERE order_id = ?', [id]);
+        for (const it of items) {
+          await conn.execute('UPDATE products SET stock = stock + ? WHERE id = ?', [it.quantity, it.product_id]);
+        }
+      }
+      await conn.execute('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
+      return { ok: true, status, orderNo: order.order_no };
+    });
+
+    if (result.notFound) return res.status(404).json({ error: 'Order not found.' });
+    if (result.invalid) return res.status(409).json({ error: `Cannot change status from ${result.from} to ${status}.` });
+    await audit(req, 'order.status', result.orderNo || String(id), status);
     res.json({ ok: true, status });
   } catch (err) {
     next(err);
@@ -205,6 +249,15 @@ router.patch('/orders/:id/status', async (req, res, next) => {
 router.get('/subscribers', async (_req, res, next) => {
   try {
     res.json(await query('SELECT id, email, created_at FROM subscribers ORDER BY id DESC LIMIT 500'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/audit-logs', async (req, res, next) => {
+  try {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    res.json(await query('SELECT * FROM admin_audit_logs ORDER BY id DESC LIMIT ?', [limit]));
   } catch (err) {
     next(err);
   }

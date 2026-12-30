@@ -236,12 +236,13 @@
         ${isReg ? '<label>Full name *<input name="name" required minlength="2" maxlength="120" /></label>' : ''}
         <label>Email *<input name="email" type="email" required maxlength="180" /></label>
         <label>Password *<input name="password" type="password" required ${isReg ? 'minlength="8"' : ''} maxlength="100" /></label>
-        ${isReg ? '<label>Phone<input name="phone" maxlength="40" /></label>' : ''}
+        ${isReg ? '<label>Phone<input name="phone" maxlength="40" /></label>' : '<button class="link-btn" type="button" id="forgot-link" style="align-self:flex-start">Forgot password?</button>'}
         <button class="btn btn-primary btn-block" type="submit">${isReg ? 'Create Account' : 'Sign In'}</button>
         <p class="form-error hidden" id="account-error"></p>
       </form>`;
     $('#tab-login').onclick = () => showAccountForm('login');
     $('#tab-register').onclick = () => showAccountForm('register');
+    if ($('#forgot-link')) $('#forgot-link').onclick = showResetRequestForm;
     $('#account-form').onsubmit = async (e) => {
       e.preventDefault();
       const payload = Object.fromEntries(new FormData(e.target).entries());
@@ -253,6 +254,57 @@
         $('#checkout-form').elements.customerName.value = data.user.name || '';
         $('#checkout-form').elements.customerEmail.value = data.user.email || '';
         $('#checkout-form').elements.phone.value = data.user.phone || '';
+      } catch (err) {
+        $('#account-error').textContent = err.message;
+        $('#account-error').classList.remove('hidden');
+      }
+    };
+    open('account');
+  }
+
+  function showResetRequestForm() {
+    $('#account-content').innerHTML = `
+      <h3>Reset Password</h3>
+      <p class="muted">Enter your email and we'll send you a reset link.</p>
+      <form class="account-form" id="reset-request-form">
+        <label>Email *<input name="email" type="email" required maxlength="180" /></label>
+        <button class="btn btn-primary btn-block" type="submit">Send Reset Link</button>
+        <button class="link-btn" type="button" id="back-login">Back to Sign In</button>
+        <p class="form-error hidden" id="account-error"></p>
+      </form>`;
+    $('#back-login').onclick = () => showAccountForm('login');
+    $('#reset-request-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = new FormData(e.target).get('email');
+      try {
+        const data = await api('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+        $('#account-error').textContent = data.devToken
+          ? `SMTP is not configured. Dev reset token: ${data.devToken}`
+          : data.message;
+        $('#account-error').classList.remove('hidden');
+      } catch (err) {
+        $('#account-error').textContent = err.message;
+        $('#account-error').classList.remove('hidden');
+      }
+    };
+    open('account');
+  }
+
+  function showResetConfirmForm(token) {
+    $('#account-content').innerHTML = `
+      <h3>Choose a New Password</h3>
+      <form class="account-form" id="reset-confirm-form">
+        <label>New Password *<input name="password" type="password" required minlength="8" maxlength="100" /></label>
+        <button class="btn btn-primary btn-block" type="submit">Update Password</button>
+        <p class="form-error hidden" id="account-error"></p>
+      </form>`;
+    $('#reset-confirm-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const password = new FormData(e.target).get('password');
+      try {
+        await api('/api/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) });
+        toast('Password updated. Please sign in.');
+        showAccountForm('login');
       } catch (err) {
         $('#account-error').textContent = err.message;
         $('#account-error').classList.remove('hidden');
@@ -276,7 +328,10 @@
           ${o.items.map((i) => `<div style="font-size:13px;display:flex;justify-content:space-between"><span>${esc(i.product_name)} × ${i.quantity}</span><span>${money(i.line_total)}</span></div>`).join('')}
           <div class="cart-total-row grand"><span>Total</span><span>${money(o.total)}</span></div>
         </div>`).join('') : '<p class="muted" style="margin-top:14px">You have no orders yet.</p>');
-      $('#sign-out').onclick = () => { setCustomer(null, ''); closeAll(); toast('Signed out'); };
+      $('#sign-out').onclick = async () => {
+        await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+        setCustomer(null, ''); closeAll(); toast('Signed out');
+      };
     } catch (err) {
       $('#myorders-content').innerHTML = `<p class="form-error">${esc(err.message)}</p>`;
     }
@@ -289,7 +344,7 @@
       <p class="muted">Thanks for shopping with us. Your order has been saved to our database and is being prepared.</p>
       <div>Order number: <span class="order-no">${esc(order.orderNo)}</span></div>
       <div class="cart-total-row"><span>Subtotal</span><span>${money(order.subtotal)}</span></div>
-      <div class="cart-total-row"><span>Shipping</span><span>${order.shippingFee === 0 ? 'FREE' : money(order.shippingFee)}</span></div>
+      <div class="cart-total-row"><span>Shipping</span><span>${Number(order.shippingFee ?? order.shipping_fee) === 0 ? 'FREE' : money(order.shippingFee ?? order.shipping_fee)}</span></div>
       <div class="cart-total-row grand"><span>Total (${esc(order.currency)})</span><span>${money(order.total)}</span></div>
       <button class="btn btn-primary btn-block" style="margin-top:20px" id="continue-shopping">Continue Shopping</button>`;
     $('#continue-shopping').onclick = closeAll;
@@ -333,7 +388,29 @@
       $('#brand-name').textContent = config.storeName;
       $('#footer-brand').textContent = config.storeName;
       document.title = `${config.storeName} — Considered essentials for everyday living`;
+      if (config.paymentMode === 'stripe') {
+        $('#checkout-note').textContent = 'You will be redirected to our secure Stripe checkout to complete payment.';
+        $('#place-order-btn').textContent = 'Continue to Payment';
+      }
     } catch (err) { toast('Database is not reachable: ' + err.message); }
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('reset')) showResetConfirmForm(params.get('reset'));
+    if (params.get('checkout') === 'success') toast('Payment received. Your order is being prepared.');
+    if (params.get('checkout') === 'cancelled') toast('Checkout was cancelled. Your cart is still here.');
+    if (params.get('order') && params.get('email')) {
+      try {
+        const { order } = await api(`/api/orders/${encodeURIComponent(params.get('order'))}?email=${encodeURIComponent(params.get('email'))}`);
+        showOrderSuccess(order);
+      } catch { /* invalid or expired link */ }
+    }
+    if (!localStorage.getItem('nw_cookie_consent')) {
+      $('#cookie-banner').classList.remove('hidden');
+      $('#cookie-accept').onclick = () => {
+        localStorage.setItem('nw_cookie_consent', '1');
+        $('#cookie-banner').classList.add('hidden');
+      };
+    }
 
     $('#year').textContent = new Date().getFullYear();
     saveCart();
@@ -391,6 +468,7 @@
       payload.items = cart.map((i) => ({ productId: i.productId, quantity: i.quantity }));
       try {
         const data = await api('/api/orders', { method: 'POST', body: JSON.stringify(payload) });
+        if (data.checkoutUrl) { window.location.assign(data.checkoutUrl); return; }
         cart = [];
         saveCart();
         renderCart();

@@ -1,6 +1,10 @@
 const express = require('express');
+const crypto = require('crypto');
 const { query, transaction, checkConnection } = require('../db');
-const { optionalCustomer } = require('../auth');
+const { optionalCustomer } = require('../session');
+const { apiLimiter, authLimiter, orderLimiter } = require('../security');
+const { MODE: PAYMENT_MODE, createCheckoutSession } = require('../payment');
+const { sendOrderConfirmation } = require('../mailer');
 
 const router = express.Router();
 router.use(optionalCustomer);
@@ -21,9 +25,11 @@ function round2(n) {
 function makeOrderNo() {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
   return `NW-${ymd}-${rand}`;
 }
+
+router.use(apiLimiter);
 
 router.get('/health', async (_req, res) => {
   const db = await checkConnection();
@@ -38,6 +44,7 @@ router.get('/config', async (_req, res, next) => {
       currency: CURRENCY,
       freeShippingThreshold: FREE_SHIPPING,
       shippingFee: SHIPPING_FEE,
+      paymentMode: PAYMENT_MODE,
       categories,
     });
   } catch (err) {
@@ -128,8 +135,9 @@ router.get('/products/:slug', async (req, res, next) => {
   }
 });
 
-router.post('/orders', async (req, res, next) => {
+router.post('/orders', orderLimiter, async (req, res, next) => {
   try {
+    const stripeMode = PAYMENT_MODE === 'stripe';
     const body = req.body || {};
     const customerName = str(body.customerName, 120);
     const customerEmail = str(body.customerEmail, 180).toLowerCase();
@@ -179,7 +187,8 @@ router.post('/orders', async (req, res, next) => {
       const lines = [];
       for (const p of products) {
         const qty = wanted.get(p.id);
-        if (qty > p.stock) {
+        // In Stripe mode, stock is deducted atomically in the verified payment webhook.
+        if (!stripeMode && qty > p.stock) {
           const err = new Error(`Insufficient stock for "${p.name}" (${p.stock} available).`);
           err.status = 409;
           throw err;
@@ -188,19 +197,21 @@ router.post('/orders', async (req, res, next) => {
         const lineTotal = round2(unitPrice * qty);
         subtotal = round2(subtotal + lineTotal);
         lines.push({ p, qty, unitPrice, lineTotal });
-        await conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', [qty, p.id]);
+        if (!stripeMode) await conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', [qty, p.id]);
       }
 
       const shippingFee = subtotal >= FREE_SHIPPING ? 0 : SHIPPING_FEE;
       const total = round2(subtotal + shippingFee);
+      const status = stripeMode ? 'awaiting_payment' : 'pending';
 
       const [orderResult] = await conn.execute(
         `INSERT INTO orders
           (order_no, customer_id, customer_name, customer_email, phone, shipping_address, city, state, postal_code,
-           country, note, subtotal, shipping_fee, total, currency, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+           country, note, subtotal, shipping_fee, total, currency, status, payment_provider)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [orderNo, req.customer ? req.customer.id : null, customerName, customerEmail, phone,
-         shippingAddress, city, state, postalCode, country, note, subtotal, shippingFee, total, CURRENCY]
+         shippingAddress, city, state, postalCode, country, note, subtotal, shippingFee, total,
+         CURRENCY, status, stripeMode ? 'stripe' : 'demo']
       );
       const orderId = orderResult.insertId;
 
@@ -213,16 +224,34 @@ router.post('/orders', async (req, res, next) => {
            line.unitPrice, line.qty, line.lineTotal]
         );
       }
-      return { orderNo, subtotal, shippingFee, total, currency: CURRENCY };
+      return {
+        id: orderId, orderNo, subtotal, shippingFee, total, currency: CURRENCY, status,
+        customerName, customerEmail,
+        items: lines.map((l) => ({
+          product_name: l.p.name, sku: l.p.sku, unit_price: l.unitPrice, quantity: l.qty, line_total: l.lineTotal,
+        })),
+      };
     });
 
-    res.status(201).json({ order: result });
+    if (stripeMode) {
+      const session = await createCheckoutSession(result, result.items);
+      await query('UPDATE orders SET payment_ref = ? WHERE id = ?', [session.id, result.id]);
+      return res.status(201).json({
+        checkoutUrl: session.url,
+        order: { orderNo: result.orderNo, total: result.total, currency: result.currency, status: result.status },
+      });
+    }
+
+    sendOrderConfirmation(result, result.items);
+    res.status(201).json({
+      order: { orderNo: result.orderNo, subtotal: result.subtotal, shippingFee: result.shippingFee, total: result.total, currency: result.currency },
+    });
   } catch (err) {
     next(err);
   }
 });
 
-router.get('/orders/:orderNo', async (req, res, next) => {
+router.get('/orders/:orderNo', authLimiter, async (req, res, next) => {
   try {
     const orderNo = str(req.params.orderNo, 32);
     const email = str(req.query.email, 180).toLowerCase();
@@ -241,7 +270,7 @@ router.get('/orders/:orderNo', async (req, res, next) => {
   }
 });
 
-router.post('/newsletter', async (req, res, next) => {
+router.post('/newsletter', authLimiter, async (req, res, next) => {
   try {
     const email = str(req.body && req.body.email, 180).toLowerCase();
     if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Please enter a valid email address.' });

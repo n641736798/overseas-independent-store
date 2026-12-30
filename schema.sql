@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS overseas_store
 USE overseas_store;
 
 -- Dedicated application user (least privilege: this database only)
+-- Change this password before deploying to production and keep it in sync with .env
 CREATE USER IF NOT EXISTS 'store_app'@'localhost' IDENTIFIED BY 'store_app_2026';
 CREATE USER IF NOT EXISTS 'store_app'@'127.0.0.1' IDENTIFIED BY 'store_app_2026';
 GRANT SELECT, INSERT, UPDATE, DELETE ON overseas_store.* TO 'store_app'@'localhost';
@@ -74,7 +75,9 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   total DECIMAL(10,2) NOT NULL,
   currency CHAR(3) NOT NULL DEFAULT 'USD',
-  status ENUM('pending','paid','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  status ENUM('pending','awaiting_payment','paid','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  payment_provider VARCHAR(32) NOT NULL DEFAULT 'demo',
+  payment_ref VARCHAR(128) NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_orders_email (customer_email),
@@ -155,6 +158,28 @@ VALUES
    1, 45.00, 54.00, 51, '/assets/diffuser.svg', '', 0, 1)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name), price = VALUES(price), stock = VALUES(stock), image_url = VALUES(image_url);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_password_resets_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+  INDEX idx_password_resets_expiry (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_id INT UNSIGNED NULL,
+  action VARCHAR(64) NOT NULL,
+  target VARCHAR(128) NOT NULL DEFAULT '',
+  detail VARCHAR(500) NOT NULL DEFAULT '',
+  ip VARCHAR(64) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Admin account is created by server/init-db.js (bcrypt hash) so the password
 -- can be configured via ADMIN_EMAIL / ADMIN_PASSWORD in .env.
