@@ -1,0 +1,43 @@
+.admin-body { background: #f4f2ee; }
+.admin-shell { min-height: 100vh; }
+.admin-header { height: 66px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+.admin-brand { display: flex; align-items: center; gap: 12px; letter-spacing: .12em; font-size: 14px; }
+.admin-header-right { display: flex; align-items: center; gap: 18px; font-size: 13px; color: var(--muted); }
+.login-wrap { display: grid; place-items: center; min-height: calc(100vh - 66px); padding: 24px; }
+.login-card { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 34px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+.login-card h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 500; margin: 0 0 6px; }
+.login-card label, .admin-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.login-card input, .admin-form input, .admin-form select, .admin-form textarea, .panel-head select { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 14px; color: var(--ink); background: #fff; outline: 0; }
+.login-card input:focus, .admin-form input:focus { border-color: var(--accent); }
+#admin-view { max-width: 1240px; margin: 0 auto; padding: 34px 28px 70px; }
+.admin-title { display: flex; justify-content: space-between; align-items: end; margin-bottom: 24px; }
+.admin-title h1 { font-family: Georgia, serif; font-weight: 500; font-size: 34px; margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 30px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.stat span { font-size: 12px; color: var(--muted); }
+.stat strong { display: block; font-size: 28px; margin-top: 6px; font-family: Georgia, serif; font-weight: 500; }
+.tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.tab { border: 0; background: none; padding: 12px 18px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.panel-head h2 { font-family: Georgia, serif; font-size: 24px; font-weight: 500; margin: 0; }
+.table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { background: #faf8f5; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+tr:last-child td { border-bottom: 0; }
+.thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; vertical-align: middle; margin-right: 10px; background: #f2eee8; }
+.pill { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.pill.green { background: #e4f1e8; color: #256c45; }
+.pill.red { background: #f8e6e6; color: #a83232; }
+.pill.gray { background: #eceae5; color: #6a655e; }
+.pill.amber { background: #f9efd9; color: #946518; }
+.row-actions { display: flex; gap: 8px; }
+.mini-btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600; }
+.mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+.mini-btn.danger:hover { border-color: #b33a3a; color: #b33a3a; }
+.admin-form { display: flex; flex-direction: column; gap: 13px; margin-top: 18px; }
+.admin-form textarea { resize: vertical; }
+.checks { display: flex; gap: 22px; font-size: 13px; }
+.checks label { flex-direction: row; align-items: center; gap: 8px; }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NORTHWIND GOODS — Considered essentials for everyday living</title>
+  <meta name="description" content="Independent online store for thoughtfully made home, tech, outdoor and apparel essentials. Worldwide shipping." />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="announcement">Free standard shipping on orders over $99 · Ships worldwide from our studio</div>
+    <div class="nav container">
+      <a class="brand" href="/"><span class="brand-mark">N</span><span id="brand-name">NORTHWIND GOODS</span></a>
+      <nav class="nav-links">
+        <a href="#shop">Shop</a>
+        <a href="#story">Our Story</a>
+        <button class="link-btn" id="open-track">Track Order</button>
+        <a href="/admin" class="admin-link">Admin</a>
+      </nav>
+      <button class="cart-btn" id="open-cart" aria-label="Open cart">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+        <span>Cart</span><span class="cart-count" id="cart-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">NEW SEASON · 2026 COLLECTION</p>
+          <h1>Good things,<br/><em>made to last.</em></h1>
+          <p class="hero-sub">Considered essentials for home, work and the road ahead. Small-batch quality, honest materials, shipped to your door anywhere in the world.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#shop">Explore the Collection</a>
+            <a class="btn btn-ghost" href="#story">Our Philosophy</a>
+          </div>
+          <div class="hero-meta">
+            <div><strong>4.9/5</strong><span>Average rating</span></div>
+            <div><strong>40+</strong><span>Countries shipped</span></div>
+            <div><strong>30 days</strong><span>Easy returns</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <img src="/assets/mug.svg" alt="Nordic Ceramic Mug" class="hero-card hero-card-a" />
+          <img src="/assets/blanket.svg" alt="Washed Linen Throw" class="hero-card hero-card-b" />
+          <span class="hero-tag">EST. 2021 · INDEPENDENT</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="container shop-section" id="shop">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">THE CATALOG</p>
+          <h2>Shop all essentials</h2>
+        </div>
+        <span class="result-count" id="result-count">Loading…</span>
+      </div>
+
+      <div class="category-row" id="category-row"></div>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="search-input" placeholder="Search products, materials, SKU…" />
+        </div>
+        <select id="sort-select" aria-label="Sort products">
+          <option value="featured">Featured</option>
+          <option value="newest">Newest</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+        </select>
+      </div>
+
+      <div class="product-grid" id="product-grid"></div>
+      <div class="empty-state hidden" id="empty-state">No products match your filters. Try another search.</div>
+    </section>
+
+    <section class="story" id="story">
+      <div class="container story-inner">
+        <div>
+          <p class="eyebrow">OUR PHILOSOPHY</p>
+          <h2>Less, but better.</h2>
+          <p>We design and curate a small collection of everyday objects that earn their place in your life. No seasonal churn, no shortcuts — just durable materials, fair production and fair prices.</p>
+          <div class="story-points">
+            <span>Small-batch production</span>
+            <span>Worldwide tracked shipping</span>
+            <span>30-day hassle-free returns</span>
+          </div>
+        </div>
+        <div class="story-image"><img src="/assets/diffuser.svg" alt="Cedar and Fig Diffuser" /></div>
+      </div>
+    </section>
+
+    <section class="newsletter">
+      <div class="container newsletter-inner">
+        <div>
+          <p class="eyebrow">STAY IN THE LOOP</p>
+          <h2>Early access, no noise.</h2>
+          <p>New arrivals, restocks and quiet notes from the studio. Unsubscribe anytime.</p>
+        </div>
+        <form id="newsletter-form" class="newsletter-form">
+          <input type="email" id="newsletter-email" placeholder="Your email address" required />
+          <button class="btn btn-primary" type="submit">Subscribe</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong id="footer-brand">NORTHWIND GOODS</strong><p>Thoughtful essentials, shipped worldwide.</p></div>
+      <div><strong>Explore</strong><a href="#shop">All products</a><button class="link-btn" id="footer-track">Track an order</button><a href="/admin">Admin dashboard</a></div>
+      <div><strong>Support</strong><p>support@northwindgoods.com</p><p>Response within 1 business day</p></div>
+    </div>
+    <div class="container footer-bottom">© <span id="year"></span> NORTHWIND GOODS · Powered by MySQL</div>
+  </footer>
+
+  <!-- Cart drawer -->
+  <div class="overlay hidden" id="cart-overlay"></div>
+  <aside class="drawer hidden" id="cart-drawer" aria-label="Shopping cart">
+    <div class="drawer-head"><h3>Your Cart</h3><button class="icon-btn" data-close="cart">✕</button></div>
+    <div class="drawer-body" id="cart-items"></div>
+    <div class="drawer-foot" id="cart-foot"></div>
+  </aside>
+
+  <!-- Product modal -->
+  <div class="modal hidden" id="product-modal">
+    <div class="modal-card product-modal-card">
+      <button class="icon-btn modal-close" data-close="product">✕</button>
+      <div id="product-detail"></div>
+    </div>
+  </div>
+
+  <!-- Checkout modal -->
+  <div class="modal hidden" id="checkout-modal">
+    <div class="modal-card checkout-card">
+      <button class="icon-btn modal-close" data-close="checkout">✕</button>
+      <h3>Checkout</h3>
+      <p class="muted">Complete your order — no payment is charged in demo mode.</p>
+      <form id="checkout-form" class="checkout-form">
+        <div class="form-row"><label>Full name *<input name="customerName" required maxlength="120" /></label><label>Email *<input name="customerEmail" type="email" required maxlength="180" /></label></div>
+        <div class="form-row"><label>Phone<input name="phone" maxlength="40" /></label><label>Country *<input name="country" required maxlength="100" placeholder="e.g. United States" /></label></div>
+        <label>Street address *<input name="shippingAddress" required maxlength="255" /></label>
+        <div class="form-row"><label>City *<input name="city" required maxlength="100" /></label><label>State / Region<input name="state" maxlength="100" /></label><label>Postal code<input name="postalCode" maxlength="32" /></label></div>
+        <label>Order note<textarea name="note" rows="2" maxlength="500" placeholder="Delivery instructions (optional)"></textarea></label>
+        <div class="order-summary" id="checkout-summary"></div>
+        <button class="btn btn-primary btn-block" type="submit" id="place-order-btn">Place Order</button>
+        <p class="form-error hidden" id="checkout-error"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order success / lookup modal -->
+  <div class="modal hidden" id="order-modal">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close="order">✕</button>
+      <div id="order-content"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/js/app.js"></script>
+</body>
+</html>

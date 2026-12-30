@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin · NORTHWIND GOODS</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="admin-body">
+  <div class="admin-shell">
+    <header class="admin-header">
+      <div class="admin-brand"><span class="brand-mark">N</span><strong>STORE ADMIN</strong></div>
+      <div class="admin-header-right"><a href="/" class="admin-link">View Storefront ↗</a><button class="link-btn hidden" id="logout">Log out</button></div>
+    </header>
+
+    <section class="login-wrap" id="login-view">
+      <form class="login-card" id="login-form">
+        <p class="eyebrow">ADMIN ACCESS</p>
+        <h2>Sign in</h2>
+        <label>Email<input type="email" name="email" required autocomplete="username" /></label>
+        <label>Password<input type="password" name="password" required autocomplete="current-password" /></label>
+        <button class="btn btn-primary btn-block" type="submit">Sign In</button>
+        <p class="form-error hidden" id="login-error"></p>
+      </form>
+    </section>
+
+    <main class="hidden" id="admin-view">
+      <div class="admin-title"><div><p class="eyebrow">DASHBOARD</p><h1>Store Overview</h1></div><span class="muted" id="admin-email"></span></div>
+      <div class="stats" id="stats"></div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="products">Products</button>
+        <button class="tab" data-tab="orders">Orders</button>
+        <button class="tab" data-tab="subscribers">Subscribers</button>
+      </div>
+
+      <section id="tab-products" class="tab-panel">
+        <div class="panel-head"><h2>Products</h2><button class="btn btn-primary" id="new-product">+ Add Product</button></div>
+        <div class="table-wrap"><table id="products-table"><thead><tr><th>ID</th><th>Product</th><th>SKU</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+      </section>
+
+      <section id="tab-orders" class="tab-panel hidden">
+        <div class="panel-head"><h2>Orders</h2><select id="status-filter"><option value="">All statuses</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select></div>
+        <div class="table-wrap"><table id="orders-table"><thead><tr><th>Order No</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+      </section>
+
+      <section id="tab-subscribers" class="tab-panel hidden">
+        <div class="panel-head"><h2>Newsletter Subscribers</h2></div>
+        <div class="table-wrap"><table id="subs-table"><thead><tr><th>ID</th><th>Email</th><th>Subscribed At</th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal hidden" id="product-form-modal">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" id="close-product-form">✕</button>
+      <h3 id="product-form-title">Add Product</h3>
+      <form id="product-form" class="admin-form">
+        <div class="form-row"><label>Name *<input name="name" required maxlength="180" /></label><label>SKU *<input name="sku" required maxlength="64" /></label></div>
+        <div class="form-row"><label>Slug *<input name="slug" required maxlength="120" /></label><label>Category *<select name="categoryId" id="category-select" required></select></label></div>
+        <label>Subtitle<input name="subtitle" maxlength="255" /></label>
+        <label>Description<textarea name="description" rows="3" maxlength="4000"></textarea></label>
+        <div class="form-row"><label>Price *<input name="price" type="number" step="0.01" min="0" required /></label><label>Compare-at Price<input name="compareAtPrice" type="number" step="0.01" min="0" /></label><label>Stock *<input name="stock" type="number" min="0" required /></label></div>
+        <div class="form-row"><label>Image URL<input name="imageUrl" maxlength="255" placeholder="/assets/mug.svg" /></label><label>Badge<input name="badge" maxlength="40" placeholder="Bestseller / New" /></label></div>
+        <div class="checks"><label><input type="checkbox" name="featured" /> Featured</label><label><input type="checkbox" name="active" checked /> Active</label></div>
+        <button class="btn btn-primary" type="submit">Save Product</button>
+        <p class="form-error hidden" id="product-form-error"></p>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="order-detail-modal">
+    <div class="modal-card"><button class="icon-btn modal-close" id="close-order-detail">✕</button><div id="order-detail"></div></div>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

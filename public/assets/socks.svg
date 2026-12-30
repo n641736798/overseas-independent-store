@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2f0ea"/><stop offset="1" stop-color="#e2ded3"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffffff" stop-opacity=".28"/><stop offset="1" stop-color="#000000" stop-opacity=".12"/></linearGradient>
+  <filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#2c241b" flood-opacity=".16"/></filter>
+</defs>
+<rect width="600" height="600" fill="url(#bg)"/>
+<circle cx="300" cy="290" r="215" fill="#ffffff" opacity=".36"/>
+<g filter="url(#s)">
+<path d="M220 155h78v175c0 25 15 36 38 46l40 18c22 10 26 42 4 54-24 13-58 4-78-10l-62-34c-22-12-32-32-32-58V155z" fill="#b58c6a"/>
+<path d="M220 155h78v46h-78z" fill="#8f684c"/>
+<path d="M220 215h78M220 232h78" stroke="#d9c3a9" stroke-width="6"/>
+<path d="M300 155h78v175c0 25 15 36 38 46l40 18c22 10 26 42 4 54-24 13-58 4-78-10l-62-34c-22-12-32-32-32-58V155z" fill="#8b9a86" opacity=".92" transform="translate(-70 40)"/>
+</g>
+</svg>

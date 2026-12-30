@@ -1,0 +1,211 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { query } = require('../db');
+
+const router = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-this-secret';
+
+function str(v, max = 255) {
+  return typeof v === 'string' ? v.trim().slice(0, max) : '';
+}
+
+function auth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return res.status(401).json({ error: 'Login required.' });
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    if (payload.role !== 'admin') return res.status(401).json({ error: 'Invalid token.' });
+    req.admin = payload;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Session expired. Please log in again.' });
+  }
+}
+
+router.post('/login', async (req, res, next) => {
+  try {
+    const email = str(req.body && req.body.email, 180).toLowerCase();
+    const password = str(req.body && req.body.password, 120);
+    if (!email || !password) return res.status(400).json({ error: 'Email and password required.' });
+    const rows = await query('SELECT id, email, password_hash FROM admins WHERE email = ? LIMIT 1', [email]);
+    if (!rows.length || !(await bcrypt.compare(password, rows[0].password_hash))) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+    const token = jwt.sign({ id: rows[0].id, email: rows[0].email, role: 'admin' }, JWT_SECRET, { expiresIn: '12h' });
+    res.json({ token, email: rows[0].email });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.use(auth);
+
+router.get('/overview', async (_req, res, next) => {
+  try {
+    const [orderStats] = await query(
+      `SELECT COUNT(*) AS order_count,
+              COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total ELSE 0 END), 0) AS revenue
+       FROM orders`
+    );
+    const [productStats] = await query(
+      'SELECT COUNT(*) AS product_count, SUM(CASE WHEN stock < 10 THEN 1 ELSE 0 END) AS low_stock FROM products WHERE active = 1'
+    );
+    const [subStats] = await query('SELECT COUNT(*) AS subscriber_count FROM subscribers');
+    const recentOrders = await query('SELECT * FROM orders ORDER BY id DESC LIMIT 8');
+    res.json({
+      orderCount: orderStats.order_count,
+      revenue: orderStats.revenue,
+      productCount: productStats.product_count,
+      lowStock: productStats.low_stock || 0,
+      subscriberCount: subStats.subscriber_count,
+      recentOrders,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/products', async (_req, res, next) => {
+  try {
+    const rows = await query(
+      `SELECT p.*, c.name AS category_name FROM products p
+       JOIN categories c ON c.id = p.category_id
+       ORDER BY p.id DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+function validateProduct(body, partial = false) {
+  const data = {};
+  if (!partial || body.name !== undefined) data.name = str(body.name, 180);
+  if (!partial || body.sku !== undefined) data.sku = str(body.sku, 64);
+  if (!partial || body.slug !== undefined) {
+    data.slug = str(body.slug, 120).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  }
+  if (!partial || body.subtitle !== undefined) data.subtitle = str(body.subtitle, 255);
+  if (!partial || body.description !== undefined) data.description = str(body.description, 4000);
+  if (!partial || body.categoryId !== undefined) data.category_id = Number(body.categoryId);
+  if (!partial || body.price !== undefined) data.price = Number(body.price);
+  if (body.compareAtPrice !== undefined) data.compare_at_price = body.compareAtPrice === '' || body.compareAtPrice === null ? null : Number(body.compareAtPrice);
+  if (!partial || body.stock !== undefined) data.stock = Number(body.stock);
+  if (body.imageUrl !== undefined) data.image_url = str(body.imageUrl, 255);
+  if (body.badge !== undefined) data.badge = str(body.badge, 40);
+  if (body.featured !== undefined) data.featured = body.featured ? 1 : 0;
+  if (body.active !== undefined) data.active = body.active ? 1 : 0;
+
+  if (!partial || body.name !== undefined) if (!data.name) return { error: 'Product name is required.' };
+  if (!partial || body.sku !== undefined) if (!data.sku) return { error: 'SKU is required.' };
+  if (!partial || body.slug !== undefined) if (!data.slug) return { error: 'Valid slug is required.' };
+  if (!partial || body.price !== undefined) if (!Number.isFinite(data.price) || data.price < 0) return { error: 'Invalid price.' };
+  if (!partial || body.stock !== undefined) if (!Number.isInteger(data.stock) || data.stock < 0) return { error: 'Invalid stock.' };
+  if (!partial || body.categoryId !== undefined) if (!Number.isInteger(data.category_id) || data.category_id <= 0) return { error: 'Invalid category.' };
+  return { data };
+}
+
+router.post('/products', async (req, res, next) => {
+  try {
+    const { data, error } = validateProduct(req.body || {});
+    if (error) return res.status(400).json({ error });
+    const cols = Object.keys(data);
+    const sql = `INSERT INTO products (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+    const result = await query(sql, cols.map((c) => data[c]));
+    const [created] = await query('SELECT * FROM products WHERE id = ?', [result.insertId]);
+    res.status(201).json(created);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'SKU or slug already exists.' });
+    next(err);
+  }
+});
+
+router.put('/products/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid product ID.' });
+    const { data, error } = validateProduct(req.body || {}, true);
+    if (error) return res.status(400).json({ error });
+    const cols = Object.keys(data);
+    if (!cols.length) return res.status(400).json({ error: 'No fields to update.' });
+    const sql = `UPDATE products SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`;
+    await query(sql, [...cols.map((c) => data[c]), id]);
+    const [updated] = await query('SELECT * FROM products WHERE id = ?', [id]);
+    if (!updated) return res.status(404).json({ error: 'Product not found.' });
+    res.json(updated);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'SKU or slug already exists.' });
+    next(err);
+  }
+});
+
+router.delete('/products/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid product ID.' });
+    // Soft delete keeps historical order_items intact
+    const result = await query('UPDATE products SET active = 0 WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Product not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/orders', async (req, res, next) => {
+  try {
+    const status = str(req.query.status, 32);
+    const params = [];
+    let where = '';
+    if (status) {
+      where = 'WHERE o.status = ?';
+      params.push(status);
+    }
+    const orders = await query(
+      `SELECT o.*, (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count
+       FROM orders o ${where} ORDER BY o.id DESC LIMIT 200`,
+      params
+    );
+    res.json(orders);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/orders/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const orders = await query('SELECT * FROM orders WHERE id = ? LIMIT 1', [id]);
+    if (!orders.length) return res.status(404).json({ error: 'Order not found.' });
+    const items = await query('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [id]);
+    res.json({ order: orders[0], items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const VALID_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
+router.patch('/orders/:id/status', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const status = str(req.body && req.body.status, 32);
+    if (!VALID_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status.' });
+    const result = await query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Order not found.' });
+    res.json({ ok: true, status });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/subscribers', async (_req, res, next) => {
+  try {
+    res.json(await query('SELECT id, email, created_at FROM subscribers ORDER BY id DESC LIMIT 500'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
