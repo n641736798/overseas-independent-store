@@ -7,6 +7,8 @@
   let filters = { category: '', q: '', sort: 'featured' };
   let products = [];
   let cart = [];
+  let customer = null;
+  let customerToken = localStorage.getItem('nw_customer_token') || '';
   try { cart = JSON.parse(localStorage.getItem('nw_cart') || '[]'); } catch { cart = []; }
 
   const toast = (msg) => {
@@ -18,9 +20,11 @@
   };
 
   const api = async (url, options = {}) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (customerToken) headers.Authorization = `Bearer ${customerToken}`;
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       ...options,
+      headers: { ...headers, ...(options.headers || {}) },
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -199,7 +203,83 @@
   function closeAll() {
     $('#cart-overlay').classList.add('hidden');
     $('#cart-drawer').classList.add('hidden');
-    ['product', 'checkout', 'order'].forEach((m) => $(`#${m}-modal`).classList.add('hidden'));
+    ['product', 'checkout', 'order', 'account', 'myorders'].forEach((m) => $(`#${m}-modal`).classList.add('hidden'));
+  }
+
+  function renderAccountState() {
+    const btn = $('#open-account');
+    if (customer) {
+      btn.textContent = `${customer.name} · Account`;
+      btn.onclick = showMyOrders;
+    } else {
+      btn.textContent = 'Sign In';
+      btn.onclick = showAccountForm;
+    }
+  }
+
+  function setCustomer(user, token) {
+    customer = user;
+    customerToken = token || '';
+    localStorage.setItem('nw_customer_token', customerToken);
+    renderAccountState();
+  }
+
+  function showAccountForm(mode = 'login') {
+    const isReg = mode === 'register';
+    $('#account-content').innerHTML = `
+      <h3>${isReg ? 'Create Account' : 'Welcome Back'}</h3>
+      <div class="account-tabs">
+        <button class="tab ${isReg ? '' : 'active'}" id="tab-login">Sign In</button>
+        <button class="tab ${isReg ? 'active' : ''}" id="tab-register">Register</button>
+      </div>
+      <form class="account-form" id="account-form">
+        ${isReg ? '<label>Full name *<input name="name" required minlength="2" maxlength="120" /></label>' : ''}
+        <label>Email *<input name="email" type="email" required maxlength="180" /></label>
+        <label>Password *<input name="password" type="password" required ${isReg ? 'minlength="8"' : ''} maxlength="100" /></label>
+        ${isReg ? '<label>Phone<input name="phone" maxlength="40" /></label>' : ''}
+        <button class="btn btn-primary btn-block" type="submit">${isReg ? 'Create Account' : 'Sign In'}</button>
+        <p class="form-error hidden" id="account-error"></p>
+      </form>`;
+    $('#tab-login').onclick = () => showAccountForm('login');
+    $('#tab-register').onclick = () => showAccountForm('register');
+    $('#account-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const data = await api(`/api/auth/${isReg ? 'register' : 'login'}`, { method: 'POST', body: JSON.stringify(payload) });
+        setCustomer(data.user, data.token);
+        closeAll();
+        toast(isReg ? `Account created. Welcome, ${data.user.name}!` : `Signed in as ${data.user.name}`);
+        $('#checkout-form').elements.customerName.value = data.user.name || '';
+        $('#checkout-form').elements.customerEmail.value = data.user.email || '';
+        $('#checkout-form').elements.phone.value = data.user.phone || '';
+      } catch (err) {
+        $('#account-error').textContent = err.message;
+        $('#account-error').classList.remove('hidden');
+      }
+    };
+    open('account');
+  }
+
+  async function showMyOrders() {
+    $('#myorders-content').innerHTML = '<p class="muted">Loading orders…</p>';
+    open('myorders');
+    try {
+      const orders = await api('/api/auth/orders');
+      $('#myorders-content').innerHTML = `<button class="mini-btn" id="sign-out" style="margin-bottom:8px">Sign Out</button>` + (orders.length ? orders.map((o) => `
+        <div style="border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <strong>${esc(o.order_no)}</strong>
+            <span class="badge" style="position:static;background:var(--accent)">${esc(o.status.toUpperCase())}</span>
+          </div>
+          <p class="muted" style="font-size:12px;margin:6px 0">${new Date(o.created_at).toLocaleString()} · ${esc(o.currency)}</p>
+          ${o.items.map((i) => `<div style="font-size:13px;display:flex;justify-content:space-between"><span>${esc(i.product_name)} × ${i.quantity}</span><span>${money(i.line_total)}</span></div>`).join('')}
+          <div class="cart-total-row grand"><span>Total</span><span>${money(o.total)}</span></div>
+        </div>`).join('') : '<p class="muted" style="margin-top:14px">You have no orders yet.</p>');
+      $('#sign-out').onclick = () => { setCustomer(null, ''); closeAll(); toast('Signed out'); };
+    } catch (err) {
+      $('#myorders-content').innerHTML = `<p class="form-error">${esc(err.message)}</p>`;
+    }
   }
 
   function showOrderSuccess(order) {
@@ -259,6 +339,16 @@
     saveCart();
     renderCart();
     renderCategories();
+    renderAccountState();
+    if (customerToken) {
+      try {
+        const { user } = await api('/api/auth/me');
+        setCustomer(user, customerToken);
+        $('#checkout-form').elements.customerName.value = user.name || '';
+        $('#checkout-form').elements.customerEmail.value = user.email || '';
+        $('#checkout-form').elements.phone.value = user.phone || '';
+      } catch { setCustomer(null, ''); }
+    }
     await loadProducts();
 
     let searchTimer;

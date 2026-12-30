@@ -1,7 +1,9 @@
 const express = require('express');
 const { query, transaction, checkConnection } = require('../db');
+const { optionalCustomer } = require('../auth');
 
 const router = express.Router();
+router.use(optionalCustomer);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const FREE_SHIPPING = Number(process.env.FREE_SHIPPING_THRESHOLD || 99);
@@ -194,11 +196,11 @@ router.post('/orders', async (req, res, next) => {
 
       const [orderResult] = await conn.execute(
         `INSERT INTO orders
-          (order_no, customer_name, customer_email, phone, shipping_address, city, state, postal_code,
+          (order_no, customer_id, customer_name, customer_email, phone, shipping_address, city, state, postal_code,
            country, note, subtotal, shipping_fee, total, currency, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-        [orderNo, customerName, customerEmail, phone, shippingAddress, city, state, postalCode,
-         country, note, subtotal, shippingFee, total, CURRENCY]
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        [orderNo, req.customer ? req.customer.id : null, customerName, customerEmail, phone,
+         shippingAddress, city, state, postalCode, country, note, subtotal, shippingFee, total, CURRENCY]
       );
       const orderId = orderResult.insertId;
 

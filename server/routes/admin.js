@@ -53,6 +53,7 @@ router.get('/overview', async (_req, res, next) => {
       'SELECT COUNT(*) AS product_count, SUM(CASE WHEN stock < 10 THEN 1 ELSE 0 END) AS low_stock FROM products WHERE active = 1'
     );
     const [subStats] = await query('SELECT COUNT(*) AS subscriber_count FROM subscribers');
+    const [custStats] = await query('SELECT COUNT(*) AS customer_count FROM customers');
     const recentOrders = await query('SELECT * FROM orders ORDER BY id DESC LIMIT 8');
     res.json({
       orderCount: orderStats.order_count,
@@ -60,6 +61,7 @@ router.get('/overview', async (_req, res, next) => {
       productCount: productStats.product_count,
       lowStock: productStats.low_stock || 0,
       subscriberCount: subStats.subscriber_count,
+      customerCount: custStats.customer_count,
       recentOrders,
     });
   } catch (err) {

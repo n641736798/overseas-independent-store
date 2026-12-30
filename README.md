@@ -16,6 +16,7 @@
 - 结账下单：服务端重新核价与校验库存，MySQL 事务写入 `orders` / `order_items` 并原子扣减库存
 - 订单查询：凭订单号 + 下单邮箱查询状态与明细
 - 邮件订阅（Newsletter）
+- 用户注册 / 登录（bcrypt + JWT），登录后可在「Account」查看自己的历史订单，结账时自动带出资料并关联订单
 
 **后台管理（`/admin`）**
 - 管理员登录（bcrypt 校验 + JWT，12 小时有效）
@@ -95,8 +96,13 @@ Windows 也可直接双击 `start.bat`。
 ### 4. 验证
 
 ```bash
-npm test
+npm test                      # 快速冒烟测试
+ROUNDS=5 node test/e2e.js     # 多轮端到端测试（注册/登录、管理员增删改、下单、库存并发、订单状态）
 ```
+
+> 旧库升级：`mysql -u root -p < schema.sql` 后再执行 `npm run init-db`，会自动补齐 `customers` 表和 `orders.customer_id` 字段。
+
+`test/e2e.js` 每轮结束会自动清理测试产生的数据，不会污染演示数据。
 
 ## 主要 API
 
@@ -109,6 +115,10 @@ npm test
 | POST | `/api/orders` | 创建订单（事务 + 扣库存） |
 | GET | `/api/orders/:orderNo?email=` | 查询订单 |
 | POST | `/api/newsletter` | 邮箱订阅 |
+| POST | `/api/auth/register` | 用户注册 |
+| POST | `/api/auth/login` | 用户登录 |
+| GET | `/api/auth/me` | 当前用户信息 |
+| GET | `/api/auth/orders` | 当前用户的订单 |
 | POST | `/api/admin/login` | 管理员登录 |
 | GET/POST/PUT/DELETE | `/api/admin/products` | 商品管理 |
 | GET | `/api/admin/orders` | 订单列表 |
